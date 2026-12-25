@@ -363,6 +363,8 @@
                 "tests/fixtures/multipart/go.form"
                 "tests/fixtures/multipart/node.form"
                 "tests/fixtures/multipart/requests.form"
+                # Read by the gufo-media-service tests.
+                "tests/serving/media/media_jobs.golden"
               ] ++ builtins.concatMap (parent: map (name: "${parent}/${name}/Cargo.toml") (builtins.filter
                 (name: builtins.pathExists (./. + "/${parent}/${name}/Cargo.toml"))
                 (builtins.attrNames (builtins.readDir (./. + "/${parent}")))))
