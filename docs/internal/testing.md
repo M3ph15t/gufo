@@ -379,7 +379,7 @@ crate replaced; after an intended change, record it with `--record` and list the
 changed lines in the pull request. `media_video_test` runs the real programs.
 
 `text_generation_scheduler_scenario_test` records what the text scheduler
-(`src/serving/text/text_generation_scheduler`) does in scripted situations: the
+(`src/serving/text/scheduler`) does in scripted situations: the
 order of prefill passes and decode steps, refusals, results, times and metrics,
 with a fake runner and a clock the test moves.
 `tests/serving/text/text_generation_scheduler_scenarios.golden` holds today's
