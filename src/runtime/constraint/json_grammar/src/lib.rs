@@ -30,4 +30,6 @@ mod vocabulary;
 pub use abi::*;
 
 #[cfg(test)]
+mod memory_tests;
+#[cfg(test)]
 mod tests;
