@@ -29,6 +29,7 @@ mod reply;
 mod rerank;
 mod rerank_request;
 mod sdapi;
+mod serve;
 mod service;
 mod socket;
 mod speech;
@@ -43,11 +44,14 @@ mod wire;
 
 pub use decision::{DecideError, Decided, decide_body};
 pub use ffi::*;
+pub use serve::*;
 
 #[cfg(test)]
 mod generation_tests;
 #[cfg(test)]
 mod media_tests;
+#[cfg(test)]
+mod serve_tests;
 #[cfg(test)]
 mod speech_tests;
 #[cfg(test)]
