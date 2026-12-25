@@ -884,6 +884,7 @@ pub unsafe extern "C" fn gufo_json_state_mask_key(
         let (vocabulary, grammar, state) =
             unsafe { (valid(vocabulary.as_ref())?, valid(grammar.as_ref())?, stacks(state)) };
         let key = matcher::canonical(&grammar.0, state, vocabulary.0.max_token_bytes());
+        let key = key.into_owned();
         // SAFETY: the caller guarantees that `out` is writable.
         unsafe { hand_out_state(out, key) }
     };
@@ -911,20 +912,29 @@ pub unsafe extern "C" fn gufo_json_masks_new(
 }
 
 /// # Safety
-/// `masks` is null or a live handle no other thread uses; `key` is null or a
-/// live handle.
+/// `masks` is null or a live handle no other thread uses; the others are null
+/// or live handles.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gufo_json_masks_find(
     masks: *mut GufoJsonMasks,
-    key: *const GufoJsonState,
+    grammar: *const GufoJsonGrammar,
+    vocabulary: *const GufoJsonVocabulary,
+    state: *const GufoJsonState,
 ) -> usize {
-    // SAFETY: the caller guarantees a handle of its own and a live key.
-    let (masks, key) = unsafe { (masks.as_mut(), stacks(key)) };
-    guard_or(SLOTS, || masks?.0.find(key))
+    // SAFETY: the caller guarantees a handle of its own.
+    let masks = unsafe { masks.as_mut() };
+    // SAFETY: the caller guarantees live handles or null.
+    let (grammar, vocabulary, state) =
+        unsafe { (grammar.as_ref(), vocabulary.as_ref(), stacks(state)) };
+    guard_or(SLOTS, || {
+        let token_bytes = vocabulary?.0.max_token_bytes();
+        masks?.0.find(&matcher::canonical(&grammar?.0, state, token_bytes))
+    })
 }
 
 /// # Safety
-/// As `gufo_json_masks_find`.
+/// `masks` is null or a live handle no other thread uses; `key` is null or a
+/// live handle.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gufo_json_masks_insert(
     masks: *mut GufoJsonMasks,
@@ -949,18 +959,16 @@ mod tests {
     #[test]
     fn missing_inputs_are_refused() {
         let mut error = Vec::<u8>::new();
-        let calls = GufoJsonCalls {
-            context: (&raw mut error).cast(),
-            error: Some(record),
-            sets: None,
-        };
+        let calls =
+            GufoJsonCalls { context: (&raw mut error).cast(), error: Some(record), sets: None };
         let mut grammar = std::ptr::null_mut();
         let mut state = std::ptr::null_mut();
         let none = Text { data: std::ptr::null(), len: 1 };
         let schema = Text::new(b"[]");
         // SAFETY: null is refused or stands for nothing; the rest is live.
         unsafe {
-            let response = |schema, calls, out| gufo_json_grammar_response(schema, 0, 0, calls, out);
+            let response =
+                |schema, calls, out| gufo_json_grammar_response(schema, 0, 0, calls, out);
             assert_eq!(response(none, &calls, &mut grammar), GufoJsonStatus::Invalid);
             assert_eq!(response(schema, std::ptr::null(), &mut grammar), GufoJsonStatus::Invalid);
             assert!(grammar.is_null() && error.is_empty());
@@ -969,13 +977,16 @@ mod tests {
             assert_eq!(error, b"the root must have type object, or be an anyOf of objects");
             let start = gufo_json_state_start(std::ptr::null(), &calls, &mut state);
             assert_eq!(start, GufoJsonStatus::Invalid);
-            assert_eq!(gufo_json_grammar_object(&calls, std::ptr::null_mut()), GufoJsonStatus::Invalid);
+            assert_eq!(
+                gufo_json_grammar_object(&calls, std::ptr::null_mut()),
+                GufoJsonStatus::Invalid
+            );
             assert_eq!(gufo_json_grammar_object(&calls, &mut grammar), GufoJsonStatus::Complete);
             // The empty state goes nowhere.
             let next = gufo_json_state_advance(grammar, std::ptr::null(), b'{', &calls, &mut state);
             assert_eq!((next, state.is_null()), (GufoJsonStatus::Complete, true));
             assert_eq!(gufo_json_state_complete(std::ptr::null()), 0);
-            assert_eq!(gufo_json_masks_find(std::ptr::null_mut(), std::ptr::null()), SLOTS);
+            assert_eq!(gufo_json_masks_insert(std::ptr::null_mut(), std::ptr::null()), SLOTS);
             gufo_json_grammar_free(grammar);
         }
     }
